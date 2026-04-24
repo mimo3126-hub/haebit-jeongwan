@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>☀️ 햇빛소득마을 협동조합 정관 작성 도우미</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      background: linear-gradient(135deg, #052e16 0%, #14532d 50%, #166534 100%);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    input[type=range] { -webkit-appearance: none; width: 100%; height: 6px; border-radius: 3px; outline: none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #16a34a; cursor: pointer; border: 2px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+    input[type=number]::-webkit-inner-spin-button { opacity: 1; }
+    button { font-family: inherit; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 3px; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    .step-card { animation: fadeIn 0.25s ease; }
+    @media print {
+      body { background: white !important; padding: 0; }
+      .no-print { display: none !important; }
+      .print-area { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useCallback } = React;
+
+const STEPS = [
+  { id: 1, title: "기본 정보",   icon: "🏘️", desc: "조합명 · 소재지" },
+  { id: 2, title: "조합원 자격", icon: "👥", desc: "거주요건 · 연령" },
+  { id: 3, title: "출자 정보",   icon: "💰", desc: "금액 · 납입 방식" },
+  { id: 4, title: "수익금 배분", icon: "☀️", desc: "5개 항목 비율" },
+  { id: 5, title: "임원 구성",   icon: "🤝", desc: "정원 · 임기" },
+  { id: 6, title: "정관 미리보기",icon:"📋", desc: "확인 · 비교" },
+];
+
+const GRN = { bg:"#052e16", mid:"#166534", lite:"#dcfce7", accent:"#16a34a", text:"#14532d" };
+const AMB = { bg:"#78350f", mid:"#d97706", lite:"#fef3c7", accent:"#f59e0b" };
+const ERR = "#dc2626";
+
+const Label = ({ text, required }) => (
+  <div style={{ fontSize:13, fontWeight:700, color:GRN.text, marginBottom:5, display:"flex", gap:4, alignItems:"center" }}>
+    {text}
+    {required && <span style={{ color:ERR, fontSize:12 }}>*필수</span>}
+  </div>
+);
+
+const Input = ({ value, onChange, placeholder, type="text", min, max, error, suffix }) => (
+  <div>
+    <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+      <input type={type} value={value} onChange={e => onChange(type==="number" ? Number(e.target.value) : e.target.value)}
+        placeholder={placeholder} min={min} max={max}
+        style={{ flex:1, padding:"9px 12px", border:`1.5px solid ${error?ERR:"#d1fae5"}`,
+          borderRadius:8, fontSize:14, outline:"none", background:error?"#fff5f5":"#f0fdf4",
+          color:"#1a1a1a", fontFamily:"inherit" }} />
+      {suffix && <span style={{ fontSize:13, color:"#555", whiteSpace:"nowrap" }}>{suffix}</span>}
+    </div>
+    {error && <div style={{ color:ERR, fontSize:12, marginTop:4 }}>⚠ {error}</div>}
+  </div>
+);
+
+const RatioSlider = ({ label, value, onChange, color=AMB.accent, hint }) => (
+  <div style={{ marginBottom:14 }}>
+    <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
+      <span style={{ fontSize:13, fontWeight:600, color:GRN.text }}>{label}</span>
+      <span style={{ fontSize:15, fontWeight:800, color:GRN.mid }}>{value}%</span>
+    </div>
+    <input type="range" min={0} max={100} value={value} onChange={e=>onChange(Number(e.target.value))}
+      style={{ accentColor:color }} />
+    {hint && <div style={{ fontSize:11, color:"#888", marginTop:3 }}>📌 {hint}</div>}
+  </div>
+);
+
+const Chip = ({ ok }) => (
+  <span style={{ display:"inline-block", padding:"2px 8px", borderRadius:12, fontSize:11, fontWeight:700,
+    background:ok?GRN.lite:"#fff3cd", color:ok?GRN.text:"#856404" }}>
+    {ok ? "✓ 입력됨" : "○ 미입력"}
+  </span>
+);
+
+function renderText(text, highlight) {
+  return text.split("\n").map((line, i) => {
+    const parts = line.split(/\*\*(.*?)\*\*/g);
+    return (
+      <div key={i}>
+        {parts.map((p,j) =>
+          j%2===1
+            ? <mark key={j} style={{ background:highlight?"#fef08a":"#bbf7d0", color:"#1a1a1a", padding:"0 2px", borderRadius:3, fontWeight:700 }}>{p}</mark>
+            : <span key={j}>{p}</span>
+        )}
+      </div>
+    );
+  });
+}
+
+function App() {
+  const [step, setStep] = useState(1);
+  const [errors, setErrors] = useState({});
+  const [compareMode, setCompareMode] = useState(false);
+  const [form, setForm] = useState({
+    cooperativeName:"", province:"", city:"", district:"", village:"",
+    detailAddress:"", websiteUrl:"",
+    residenceYears:1, minAge:18,
+    sharePrice:100000, sharesPerMember:1, totalShares:"", paymentDays:7,
+    installmentDays:30, installmentCount:3,
+    operatingRatio:10, maintenanceRatio:10, communityRatio:40, welfareRatio:40, dividendRatio:0,
+    minDirectors:3, maxDirectors:7, maxAuditors:2, byElectionMonths:3,
+    auditCount:2, fiscalStartMonth:1, fiscalEndMonth:12, annualMeetingMonths:3,
+  });
+
+  const update = (key, value) => {
+    setForm(p => ({...p, [key]:value}));
+    setErrors(p => ({...p, [key]:undefined}));
+  };
+
+  const totalRatio = form.operatingRatio+form.maintenanceRatio+form.communityRatio+form.welfareRatio+form.dividendRatio;
+  const fullAddr = [form.province,form.city,form.district,form.village].filter(Boolean).join(" ");
+  const totalAmount = (form.sharePrice && form.totalShares)
+    ? (Number(form.sharePrice)*Number(form.sharesPerMember)*Number(form.totalShares)).toLocaleString() : "?";
+
+  const validate = (s) => {
+    const e = {};
+    if (s===1) {
+      if (!form.cooperativeName.trim()) e.cooperativeName="조합 명칭을 입력해 주세요";
+      if (!form.province.trim()) e.province="필수";
+      if (!form.city.trim()) e.city="필수";
+      if (!form.district.trim()) e.district="필수";
+      if (!form.village.trim()) e.village="필수";
+    }
+    if (s===3) {
+      if (!form.sharePrice||form.sharePrice<1000) e.sharePrice="최소 1,000원 이상";
+      if (!form.totalShares||form.totalShares<10) e.totalShares="최소 10명 이상";
+    }
+    if (s===4 && totalRatio!==100) e.ratio=`합계 ${totalRatio}% — 정확히 100%가 되어야 합니다`;
+    setErrors(e);
+    return Object.keys(e).length===0;
+  };
+
+  const next = () => { if (validate(step)) setStep(s=>Math.min(s+1,6)); };
+  const prev = () => setStep(s=>Math.max(s-1,1));
+
+  const articles = [
+    { num:"제1조", title:"설립과 명칭", required:true,
+      standard:"이 조합은 협동조합 기본법에 의하여 설립하며,\n**OO 햇빛소득마을 협동조합**이라 한다.",
+      draft:`이 조합은 협동조합 기본법에 의하여 설립하며,\n**${form.cooperativeName||"⚠ [조합명 미입력]"}**이라 한다.`,
+      filled:!!form.cooperativeName },
+    { num:"제4조", title:"사무소의 소재지", required:true,
+      standard:"조합의 주된 사무소는 **OOO도 OO시 OO면 OO리**에 둔다.",
+      draft:`조합의 주된 사무소는 **${fullAddr||"⚠ [주소 미입력]"} ${form.detailAddress||"[번지 미확정]"}**에 둔다.`,
+      filled:!!(form.province&&form.city&&form.district&&form.village) },
+    { num:"제7조", title:"공고방법", required:false,
+      standard:"주된 사무소 게시판 또는 인터넷 홈페이지(**www.OOO.com**)에 게시",
+      draft:`주된 사무소 게시판 또는 **${form.websiteUrl||"카카오톡 단체채팅방 등 SNS"}**에 게시`,
+      filled:true },
+    { num:"제13조", title:"조합원의 자격", required:true,
+      standard:"**OO마을**에 주민등록을 두고 **1년** 이상 거주,\n가입 신청일 현재 만 **OO세** 이상인 자",
+      draft:`**${form.village||"⚠ [마을명]"}**에 주민등록을 두고 **${form.residenceYears}년** 이상 거주,\n가입 신청일 현재 만 **${form.minAge}세** 이상인 자`,
+      filled:!!form.village },
+    { num:"제22조", title:"출자", required:true,
+      standard:"출자 1좌: **OOO원** / 1인 **O좌** 균등출자\n총 출자좌수: **OOO좌** (총 출자금 **OOO원**)",
+      draft:(form.sharePrice&&form.totalShares)
+        ? `출자 1좌: **${Number(form.sharePrice).toLocaleString()}원** / 1인 **${form.sharesPerMember}좌** 균등출자\n총 출자좌수: **${form.totalShares}좌** (총 출자금 **${totalAmount}원**)`
+        : "⚠ 출자 정보가 입력되지 않았습니다",
+      filled:!!(form.sharePrice&&form.totalShares) },
+    { num:"제27조의3", title:"수익금 배분 비율", required:true,
+      standard:"운영비 **OO%** / 유지보수 **OO%** / 마을기금 **OO%** / 복지·장학 **OO%** / 배당 **OO%**",
+      draft:totalRatio===100
+        ? `운영비 **${form.operatingRatio}%** / 유지보수 **${form.maintenanceRatio}%** / 마을기금 **${form.communityRatio}%** / 복지·장학 **${form.welfareRatio}%** / 배당 **${form.dividendRatio}%**`
+        : `⚠ 합계 ${totalRatio}% (100%가 되어야 합니다)`,
+      filled:totalRatio===100 },
+    { num:"제47조", title:"임원의 정수", required:false,
+      standard:"이사장 포함 **3명 이상 OO명** 이내의 이사, **1명 이상 O명** 이내의 감사",
+      draft:`이사장 포함 **${form.minDirectors}명 이상 ${form.maxDirectors}명** 이내의 이사, **1명 이상 ${form.maxAuditors}명** 이내의 감사`,
+      filled:true },
+    { num:"제67조", title:"회계연도", required:false,
+      standard:"매년 **O월 O일**부터 **O월 O일**까지",
+      draft:`매년 **${form.fiscalStartMonth}월 1일**부터 **${form.fiscalEndMonth}월 31일**까지`,
+      filled:true },
+  ];
+
+  const filledCount = articles.filter(a=>a.filled).length;
+  const completionPct = Math.round(filledCount/articles.length*100);
+
+  // ─── STEP 1 ─────────────────────────────────────
+  const Step1 = () => (
+    <div className="step-card" style={{ display:"flex", flexDirection:"column", gap:16 }}>
+      <div style={{ background:AMB.lite, border:`1px solid ${AMB.accent}`, borderRadius:10, padding:"12px 16px", fontSize:13, color:AMB.bg }}>
+        ☀️ <strong>쨍마을 참고 예시</strong>: "충북 쨍마을 햇빛소득 에너지 협동조합" / 충청북도 청주시 문의면 가호리
+      </div>
+      <div>
+        <Label text="조합 명칭" required />
+        <Input value={form.cooperativeName} onChange={v=>update("cooperativeName",v)} placeholder="예: ○○마을 햇빛소득 에너지 협동조합" error={errors.cooperativeName}/>
+        <div style={{ fontSize:12, color:"#888", marginTop:5 }}>💡 행안부 권장 형식: "OO 햇빛소득마을 협동조합"</div>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+        {[["province","도/특별시","예: 충청북도"],["city","시·군","예: 청주시"],
+          ["district","읍·면·동","예: 문의면"],["village","리·동(마을명)","예: 가호리"]].map(([key,label,ph])=>(
+          <div key={key}>
+            <Label text={label} required />
+            <Input value={form[key]} onChange={v=>update(key,v)} placeholder={ph} error={errors[key]}/>
+          </div>
+        ))}
+      </div>
+      <div>
+        <Label text="상세주소 (번지 등)"/>
+        <Input value={form.detailAddress} onChange={v=>update("detailAddress",v)} placeholder="창립총회 후 확정 기재 가능"/>
+      </div>
+      <div>
+        <Label text="홈페이지 URL (선택)"/>
+        <Input value={form.websiteUrl} onChange={v=>update("websiteUrl",v)} placeholder="없으면 카카오톡 등 SNS 공고로 대체"/>
+      </div>
+      {form.cooperativeName && fullAddr && (
+        <div style={{ background:GRN.lite, border:`1px solid ${GRN.accent}`, borderRadius:10, padding:"12px 16px", fontSize:13 }}>
+          ✅ <strong>미리보기</strong>: {form.cooperativeName} / {fullAddr} {form.detailAddress}
+        </div>
+      )}
+    </div>
+  );
+
+  // ─── STEP 2 ─────────────────────────────────────
+  const Step2 = () => (
+    <div className="step-card" style={{ display:"flex", flexDirection:"column", gap:20 }}>
+      <div style={{ background:AMB.lite, borderRadius:10, padding:"12px 16px", fontSize:13, color:AMB.bg }}>
+        ☀️ <strong>쨍마을 예시</strong>: 가호리 1년 이상 거주, 만 18세 이상 주민
+      </div>
+      <div>
+        <Label text="마을 거주 요건" required />
+        <div style={{ display:"flex", gap:8, marginBottom:6 }}>
+          {[1,2,3].map(y=>(
+            <button key={y} onClick={()=>update("residenceYears",y)} style={{
+              padding:"9px 22px", borderRadius:8,
+              border:`2px solid ${form.residenceYears===y?GRN.mid:"#d1fae5"}`,
+              background:form.residenceYears===y?GRN.mid:"white",
+              color:form.residenceYears===y?"white":GRN.text,
+              fontWeight:700, cursor:"pointer", fontSize:14 }}>{y}년 이상</button>
+          ))}
+        </div>
+        <div style={{ fontSize:12, color:"#888" }}>표준정관 기본: 1년 / 쨍마을: 1년</div>
+      </div>
+      <div>
+        <Label text="가입 최소 연령" required />
+        <div style={{ display:"flex", gap:8 }}>
+          {[18,19,20].map(a=>(
+            <button key={a} onClick={()=>update("minAge",a)} style={{
+              padding:"9px 22px", borderRadius:8,
+              border:`2px solid ${form.minAge===a?GRN.mid:"#d1fae5"}`,
+              background:form.minAge===a?GRN.mid:"white",
+              color:form.minAge===a?"white":GRN.text,
+              fontWeight:700, cursor:"pointer", fontSize:14 }}>만 {a}세</button>
+          ))}
+        </div>
+      </div>
+      <div style={{ background:"#f0fdf4", borderRadius:10, padding:16, fontSize:13, lineHeight:1.9 }}>
+        <strong>📋 제13조 자동 생성 미리보기</strong><br/>
+        조합원은 <strong>{form.village||"○○마을"}</strong>에 주민등록을 두고&nbsp;
+        <strong>{form.residenceYears}년</strong> 이상 계속하여 거주하고 있는 마을 주민으로서,
+        가입 신청일 현재 만 <strong>{form.minAge}세</strong> 이상인 자여야 한다.
+      </div>
+      <div style={{ background:"#fffbeb", borderRadius:10, padding:14, fontSize:13, color:"#92400e" }}>
+        ⚠️ <strong>필수 확인</strong>: 조합원 수는 최소 <strong>10인 이상</strong>이어야 합니다
+        (협동조합 기본법 제15조). 창립총회 전 주민 참여 의사를 미리 확인하세요.
+      </div>
+    </div>
+  );
+
+  // ─── STEP 3 ─────────────────────────────────────
+  const Step3 = () => (
+    <div className="step-card" style={{ display:"flex", flexDirection:"column", gap:18 }}>
+      <div style={{ background:AMB.lite, borderRadius:10, padding:"12px 16px", fontSize:13, color:AMB.bg }}>
+        ☀️ <strong>쨍마을 예시</strong>: 1좌 100,000원 / 1인 1좌 균등출자 / 총 좌수는 창립총회에서 확정
+      </div>
+      <div>
+        <Label text="출자 1좌 금액" required />
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:8 }}>
+          {[50000,100000,200000,500000].map(v=>(
+            <button key={v} onClick={()=>update("sharePrice",v)} style={{
+              padding:"7px 14px", borderRadius:8,
+              border:`2px solid ${form.sharePrice===v?GRN.mid:"#d1fae5"}`,
+              background:form.sharePrice===v?GRN.mid:"white",
+              color:form.sharePrice===v?"white":GRN.text,
+              fontWeight:700, cursor:"pointer", fontSize:13 }}>{(v/10000)}만원</button>
+          ))}
+        </div>
+        <Input value={form.sharePrice} onChange={v=>update("sharePrice",v)} type="number" min={1000} suffix="원 (직접 입력)" error={errors.sharePrice}/>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+        <div>
+          <Label text="1인당 출자좌수"/>
+          <Input value={form.sharesPerMember} onChange={v=>update("sharesPerMember",v)} type="number" min={1} suffix="좌"/>
+          <div style={{ fontSize:12, color:"#888", marginTop:4 }}>균등출자 원칙 — 표준: 1좌</div>
+        </div>
+        <div>
+          <Label text="예상 조합원 수" required />
+          <Input value={form.totalShares} onChange={v=>update("totalShares",v)} type="number" min={10} suffix="명" error={errors.totalShares} placeholder="최소 10명"/>
+        </div>
+      </div>
+      {form.sharePrice&&form.totalShares&&(
+        <div style={{ background:GRN.lite, borderRadius:10, padding:14, fontSize:14 }}>
+          💰 <strong>예상 총 출자금</strong>: {Number(form.sharePrice).toLocaleString()}원 × {form.sharesPerMember}좌 × {form.totalShares}명 = <strong style={{ color:GRN.text, fontSize:16 }}>{totalAmount}원</strong>
+        </div>
+      )}
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+        <div>
+          <Label text="일시납입 기한"/>
+          <Input value={form.paymentDays} onChange={v=>update("paymentDays",v)} type="number" min={1} suffix="일 이내"/>
+        </div>
+        <div>
+          <Label text="분할납부 완료기한"/>
+          <Input value={form.installmentDays} onChange={v=>update("installmentDays",v)} type="number" min={7} suffix="일 이내"/>
+        </div>
+      </div>
+      <div>
+        <Label text="분할납부 횟수"/>
+        <div style={{ display:"flex", gap:8 }}>
+          {[2,3,4,6].map(n=>(
+            <button key={n} onClick={()=>update("installmentCount",n)} style={{
+              padding:"7px 18px", borderRadius:8,
+              border:`2px solid ${form.installmentCount===n?GRN.mid:"#d1fae5"}`,
+              background:form.installmentCount===n?GRN.mid:"white",
+              color:form.installmentCount===n?"white":GRN.text,
+              fontWeight:700, cursor:"pointer", fontSize:13 }}>{n}회</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  // ─── STEP 4 ─────────────────────────────────────
+  const Step4 = () => {
+    const rem = 100-totalRatio;
+    return (
+      <div className="step-card" style={{ display:"flex", flexDirection:"column", gap:14 }}>
+        <div style={{ background:AMB.lite, borderRadius:10, padding:"12px 16px", fontSize:13, color:AMB.bg }}>
+          ☀️ <strong>쨍마을 예시</strong>: 일상관리 10% / 유지보수 10% / 마을기금+취약계층 40%+40%
+        </div>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
+          background:totalRatio===100?GRN.lite:"#fff3cd",
+          border:`2px solid ${totalRatio===100?GRN.accent:AMB.mid}`,
+          borderRadius:10, padding:"10px 16px" }}>
+          <span style={{ fontWeight:700, fontSize:15 }}>합계</span>
+          <span style={{ fontWeight:900, fontSize:24, color:totalRatio===100?GRN.text:"#d97706" }}>{totalRatio}%</span>
+          <span style={{ fontSize:13, color:totalRatio===100?GRN.text:"#92400e" }}>
+            {totalRatio===100?"✅ 정확히 100%":totalRatio<100?`▲ ${rem}% 더 필요`:`▼ ${-rem}% 초과`}
+          </span>
+        </div>
+        {errors.ratio&&<div style={{ color:ERR, background:"#fef2f2", borderRadius:8, padding:"8px 12px", fontSize:13 }}>⚠ {errors.ratio}</div>}
+        {[
+          ["operatingRatio","① 필수운영비 및 제세공과금","전기료·통신료·회계용역비 등 일상 운영비용"],
+          ["maintenanceRatio","② 시설 유지보수·교체 적립금","설비교체·O&M용역·안전관리·철거비용"],
+          ["communityRatio","③ 마을 공동기금","공용시설 확충·노후 주거환경 개선 등"],
+          ["welfareRatio","④ 마을 복지·장학사업","문화·의료·교통·아동복지·청소년 장학"],
+          ["dividendRatio","⑤ 조합원 배당","균등배당 원칙 (과도한 배당보다 마을 환원 권장)"],
+        ].map(([key,label,hint])=>(
+          <div key={key} style={{ background:"#f9fafb", borderRadius:10, padding:"12px 14px" }}>
+            <RatioSlider label={label} value={form[key]} onChange={v=>update(key,v)} hint={hint}/>
+          </div>
+        ))}
+        <div style={{ background:"#f0fdf4", borderRadius:10, padding:14 }}>
+          <div style={{ fontSize:13, fontWeight:700, color:GRN.text, marginBottom:8 }}>📊 배분 시각화</div>
+          <div style={{ display:"flex", borderRadius:8, overflow:"hidden", height:30, gap:1 }}>
+            {[[form.operatingRatio,"#16a34a"],[form.maintenanceRatio,"#0d9488"],
+              [form.communityRatio,"#2563eb"],[form.welfareRatio,"#7c3aed"],[form.dividendRatio,"#d97706"]
+            ].map(([v,c],i)=>v>0&&(
+              <div key={i} style={{ width:`${v}%`, background:c, display:"flex", alignItems:"center", justifyContent:"center", color:"white", fontSize:11, fontWeight:700 }}>
+                {v>8?`${v}%`:""}
+              </div>
+            ))}
+            {totalRatio<100&&<div style={{ flex:1, background:"#e5e7eb" }}/>}
+          </div>
+          <div style={{ display:"flex", gap:10, marginTop:8, flexWrap:"wrap" }}>
+            {[["운영","#16a34a"],["보수","#0d9488"],["기금","#2563eb"],["복지","#7c3aed"],["배당","#d97706"]].map(([l,c])=>(
+              <div key={l} style={{ display:"flex", alignItems:"center", gap:4, fontSize:11 }}>
+                <div style={{ width:10, height:10, background:c, borderRadius:2 }}/>{l}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ─── STEP 5 ─────────────────────────────────────
+  const Step5 = () => (
+    <div className="step-card" style={{ display:"flex", flexDirection:"column", gap:18 }}>
+      <div style={{ background:AMB.lite, borderRadius:10, padding:"12px 16px", fontSize:13, color:AMB.bg }}>
+        ☀️ <strong>쨍마을 예시</strong>: 이사 3~7명 / 감사 2명 이내 (외부전문가 1명 이상) / 연간 2회 이상 감사
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:14 }}>
+        {[
+          ["minDirectors","이사 최소 정원","명 이상","표준: 3명 이상",3],
+          ["maxDirectors","이사 최대 정원","명 이내",null,form.minDirectors],
+          ["maxAuditors","감사 최대 정원","명 이내","외부전문가 1명 이상 포함 권장",1],
+          ["byElectionMonths","보궐선거 기한","개월 이내",null,1],
+          ["auditCount","감사 횟수 (연간)","회 이상","쨍마을: 연 2회",1],
+          ["annualMeetingMonths","정기총회 소집기한","개월 이내","표준: 3개월 이내",1],
+        ].map(([key,label,suffix,hint,min])=>(
+          <div key={key}>
+            <Label text={label}/>
+            <Input value={form[key]} onChange={v=>update(key,v)} type="number" min={min} suffix={suffix}/>
+            {hint&&<div style={{ fontSize:11, color:"#888", marginTop:3 }}>📌 {hint}</div>}
+          </div>
+        ))}
+      </div>
+      <div>
+        <Label text="회계연도"/>
+        <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+          <Input value={form.fiscalStartMonth} onChange={v=>update("fiscalStartMonth",v)} type="number" min={1} max={12} suffix="월 1일 ~"/>
+          <Input value={form.fiscalEndMonth} onChange={v=>update("fiscalEndMonth",v)} type="number" min={1} max={12} suffix="월 말일"/>
+        </div>
+        <div style={{ fontSize:12, color:"#888", marginTop:4 }}>표준·쨍마을: 1월 1일 ~ 12월 31일</div>
+      </div>
+      <div style={{ background:"#f0fdf4", borderRadius:10, padding:14, fontSize:13, lineHeight:1.9 }}>
+        <strong>📋 제47조 미리보기</strong><br/>
+        조합의 임원으로 이사장 1명을 포함한 <strong>{form.minDirectors}명 이상 {form.maxDirectors}명</strong> 이내의 이사와 <strong>1명 이상 {form.maxAuditors}명</strong> 이내의 감사를 둔다. 감사는 공정성을 위하여 마을 내 비조합원 전문가를 <strong>1인 이상</strong> 포함할 수 있다.
+      </div>
+      <div style={{ background:"#fffbeb", borderRadius:10, padding:14, fontSize:13, color:"#92400e" }}>
+        ⚠️ <strong>고정 조항 (변경 불가)</strong>: 임원 임기 2년 / 이사장 2회 연임 제한 / 발전소 20년 이상 보유 원칙 / 조합원 10인 이상 유지 의무
+      </div>
+    </div>
+  );
+
+  // ─── STEP 6 ─────────────────────────────────────
+  const Step6 = () => (
+    <div className="step-card" style={{ display:"flex", flexDirection:"column", gap:14 }}>
+      <div style={{ background:GRN.lite, borderRadius:12, padding:16 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+          <strong style={{ color:GRN.text }}>정관 작성 완성도</strong>
+          <strong style={{ color:GRN.text, fontSize:18 }}>{completionPct}%</strong>
+        </div>
+        <div style={{ height:12, background:"#d1fae5", borderRadius:999, overflow:"hidden" }}>
+          <div style={{ height:"100%", width:`${completionPct}%`, background:`linear-gradient(90deg,${GRN.mid},${AMB.accent})`, borderRadius:999, transition:"width 0.4s" }}/>
+        </div>
+        <div style={{ fontSize:12, color:GRN.text, marginTop:6 }}>
+          {articles.filter(a=>!a.filled).length>0
+            ? `미입력: ${articles.filter(a=>!a.filled).map(a=>a.num).join(", ")}`
+            : "✅ 모든 필수 항목 입력 완료!"}
+        </div>
+      </div>
+
+      <div style={{ display:"flex", gap:8 }}>
+        <button onClick={()=>setCompareMode(false)} style={{
+          flex:1, padding:"9px 0", borderRadius:8,
+          border:`2px solid ${!compareMode?GRN.mid:"#d1fae5"}`,
+          background:!compareMode?GRN.mid:"white",
+          color:!compareMode?"white":GRN.text,
+          fontWeight:700, cursor:"pointer", fontSize:13 }}>📄 작성 정관</button>
+        <button onClick={()=>setCompareMode(true)} style={{
+          flex:1, padding:"9px 0", borderRadius:8,
+          border:`2px solid ${compareMode?GRN.mid:"#d1fae5"}`,
+          background:compareMode?GRN.mid:"white",
+          color:compareMode?"white":GRN.text,
+          fontWeight:700, cursor:"pointer", fontSize:13 }}>⚖️ 표준정관 비교</button>
+      </div>
+
+      {articles.map(a=>(
+        <div key={a.num} style={{ border:`1.5px solid ${a.filled?"#d1fae5":"#fde68a"}`, borderRadius:12, overflow:"hidden" }}>
+          <div style={{ background:a.filled?GRN.mid:"#f59e0b", padding:"8px 14px",
+            display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+            <span style={{ color:"white", fontWeight:700, fontSize:14 }}>{a.num} {a.title}</span>
+            <Chip ok={a.filled}/>
+          </div>
+          {compareMode ? (
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr" }}>
+              <div style={{ padding:"12px 14px", borderRight:"1px solid #e5e7eb", background:"#fefce8" }}>
+                <div style={{ fontSize:11, fontWeight:700, color:"#92400e", marginBottom:5 }}>📄 표준정관 (OO 항목)</div>
+                <div style={{ fontSize:13, lineHeight:1.8 }}>{renderText(a.standard, true)}</div>
+              </div>
+              <div style={{ padding:"12px 14px", background:a.filled?"#f0fdf4":"#fff5f5" }}>
+                <div style={{ fontSize:11, fontWeight:700, color:GRN.text, marginBottom:5 }}>✏️ 작성 정관</div>
+                <div style={{ fontSize:13, lineHeight:1.8, color:a.filled?"#374151":ERR }}>{renderText(a.draft, false)}</div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ padding:"12px 14px", background:a.filled?"#f0fdf4":"#fff5f5" }}>
+              <div style={{ fontSize:13, lineHeight:1.8, color:a.filled?"#374151":ERR }}>{renderText(a.draft, false)}</div>
+            </div>
+          )}
+        </div>
+      ))}
+
+      <div style={{ background:"#fffbeb", borderRadius:12, padding:16, fontSize:13, color:"#92400e", lineHeight:1.9 }}>
+        <strong>📌 다음 단계</strong><br/>
+        ① 이 화면을 담당 컨설턴트와 함께 검토<br/>
+        ② 창립총회에서 <strong>총 출자좌수 · 총 출자금 · 상세주소 · 제정일</strong> 확정 후 최종 기재<br/>
+        ③ 시·도지사에게 설립신고서류 제출 (협동조합기본법 제15조)
+      </div>
+    </div>
+  );
+
+  const StepComponents = [Step1, Step2, Step3, Step4, Step5, Step6];
+  const CurrentStep = StepComponents[step-1];
+
+  return (
+    <div style={{ maxWidth:640, margin:"0 auto" }}>
+      {/* Header */}
+      <div style={{ textAlign:"center", marginBottom:18 }}>
+        <div style={{ fontSize:32, marginBottom:4 }}>☀️</div>
+        <h1 style={{ color:"white", fontSize:20, fontWeight:900, margin:0 }}>햇빛소득마을 협동조합</h1>
+        <h2 style={{ color:"#bbf7d0", fontSize:14, fontWeight:400, margin:"4px 0 0" }}>정관 작성 도우미 | 행안부 표준정관 기준</h2>
+      </div>
+
+      {/* Step Nav */}
+      <div style={{ display:"flex", gap:3, marginBottom:14, overflowX:"auto", paddingBottom:4 }} className="no-print">
+        {STEPS.map(s=>(
+          <button key={s.id} onClick={()=>{ if(s.id<step) setStep(s.id); }} style={{
+            flex:"1 0 auto", padding:"7px 4px", borderRadius:9, border:"none",
+            background:s.id===step?"white":s.id<step?"rgba(255,255,255,0.25)":"rgba(255,255,255,0.1)",
+            color:s.id===step?GRN.text:s.id<step?"white":"rgba(255,255,255,0.45)",
+            fontWeight:s.id===step?800:600, cursor:s.id<=step?"pointer":"default",
+            fontSize:10, textAlign:"center", minWidth:52 }}>
+            <div style={{ fontSize:15, marginBottom:1 }}>{s.id<step?"✓":s.icon}</div>
+            <div>{s.title}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Main Card */}
+      <div style={{ background:"white", borderRadius:16, padding:20,
+        boxShadow:"0 4px 32px rgba(0,0,0,0.35)", marginBottom:14 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:18 }}>
+          <div>
+            <div style={{ fontSize:11, color:"#aaa", fontWeight:600, letterSpacing:1, textTransform:"uppercase" }}>
+              STEP {step} / {STEPS.length}
+            </div>
+            <div style={{ fontSize:20, fontWeight:900, color:GRN.text }}>
+              {STEPS[step-1].icon} {STEPS[step-1].title}
+            </div>
+            <div style={{ fontSize:13, color:"#666" }}>{STEPS[step-1].desc}</div>
+          </div>
+          <div style={{ fontSize:11, background:GRN.lite, color:GRN.text, padding:"4px 10px", borderRadius:20, fontWeight:700, whiteSpace:"nowrap" }}>
+            {completionPct}% 완성
+          </div>
+        </div>
+        <CurrentStep/>
+      </div>
+
+      {/* Nav Buttons */}
+      <div style={{ display:"flex", gap:10 }} className="no-print">
+        {step>1&&(
+          <button onClick={prev} style={{ flex:1, padding:"13px 0", borderRadius:12,
+            border:"2px solid rgba(255,255,255,0.4)", background:"transparent",
+            color:"white", fontWeight:700, cursor:"pointer", fontSize:15 }}>← 이전</button>
+        )}
+        {step<6&&(
+          <button onClick={next} style={{ flex:2, padding:"13px 0", borderRadius:12, border:"none",
+            background:`linear-gradient(90deg,${GRN.mid},${AMB.accent})`,
+            color:"white", fontWeight:800, cursor:"pointer", fontSize:15,
+            boxShadow:"0 2px 12px rgba(245,158,11,0.35)" }}>다음 단계 →</button>
+        )}
+        {step===6&&(
+          <button onClick={()=>window.print()} style={{ flex:2, padding:"13px 0", borderRadius:12, border:"none",
+            background:`linear-gradient(90deg,${GRN.mid},${AMB.accent})`,
+            color:"white", fontWeight:800, cursor:"pointer", fontSize:15,
+            boxShadow:"0 2px 12px rgba(245,158,11,0.35)" }}>🖨️ 인쇄 / PDF 저장</button>
+        )}
+      </div>
+      <div style={{ textAlign:"center", marginTop:10, fontSize:11, color:"rgba(255,255,255,0.45)" }}>
+        행안부 햇빛소득마을 표준정관(안) 기준 | 충북 쨍마을 정관 참고
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
